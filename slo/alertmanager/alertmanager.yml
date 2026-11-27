@@ -1,0 +1,71 @@
+# Alertmanager configuration — SG/PA/DO-33
+#
+# SIMULATION NOTICE:
+#   This configuration routes alerts to a local webhook receiver running inside
+#   the kind cluster. It does NOT send real pages or create real tickets.
+#   The webhook receiver (webhook-echo) logs every notification to stdout so
+#   you can verify routing by inspecting its pod logs.
+#
+# Routing logic:
+#   severity=page   → page-receiver   (simulates an on-call page)
+#   severity=ticket → ticket-receiver (simulates a ticket creation)
+#   all others      → null-receiver   (silently dropped)
+#
+# Webhook endpoints:
+#   page-receiver:   http://webhook-echo.otel-demo.svc.cluster.local:8080/page
+#   ticket-receiver: http://webhook-echo.otel-demo.svc.cluster.local:8080/ticket
+
+global:
+  resolve_timeout: 5m
+
+route:
+  receiver: "null-receiver"
+  group_by: ["slo", "service", "severity"]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 1h
+
+  routes:
+    - matchers:
+        - severity="page"
+      receiver: "page-receiver"
+      group_wait: 30s
+      group_interval: 2m
+      repeat_interval: 30m
+      continue: false
+
+    - matchers:
+        - severity="ticket"
+      receiver: "ticket-receiver"
+      group_wait: 1m
+      group_interval: 5m
+      repeat_interval: 4h
+      continue: false
+
+receivers:
+  - name: "null-receiver"
+
+  - name: "page-receiver"
+    webhook_configs:
+      - url: "http://webhook-echo.otel-demo.svc.cluster.local:8080/page"
+        send_resolved: true
+        http_config:
+          follow_redirects: true
+        max_alerts: 10
+
+  - name: "ticket-receiver"
+    webhook_configs:
+      - url: "http://webhook-echo.otel-demo.svc.cluster.local:8080/ticket"
+        send_resolved: true
+        http_config:
+          follow_redirects: true
+        max_alerts: 10
+
+inhibit_rules:
+  # If a fast-burn (page) alert is firing for the same SLO, suppress the
+  # slow-burn (ticket) alert to avoid duplicate noise.
+  - source_matchers:
+      - severity="page"
+    target_matchers:
+      - severity="ticket"
+    equal: ["slo", "service"]

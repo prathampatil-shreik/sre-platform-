@@ -1,0 +1,201 @@
+# SLO Alerting Rules — SG/PA/DO-33
+# Multi-window, multi-burn-rate alerts following Google SRE Workbook chapter 5.
+#
+# Burn-rate thresholds are derived from each SLO's error budget:
+#
+#   SLO 1: checkout-availability  error_budget = 0.010  (1.0%)
+#     fast-burn threshold  = 14.4 * 0.010 = 0.1440
+#     slow-burn threshold  =  3.0 * 0.010 = 0.0300
+#
+#   SLO 2: frontend-availability  error_budget = 0.005  (0.5%)
+#     fast-burn threshold  = 14.4 * 0.005 = 0.0720
+#     slow-burn threshold  =  3.0 * 0.005 = 0.0150
+#
+#   SLO 3: checkout-latency       error_budget = 0.050  (5.0%)
+#     fast-burn threshold  = 14.4 * 0.050 = 0.7200
+#     slow-burn threshold  =  3.0 * 0.050 = 0.1500
+#
+# Alert logic: BOTH the short window AND the long window must exceed the
+# threshold simultaneously. This reduces false positives from transient spikes.
+#
+# Severity labels:
+#   severity=page   → fast burn → simulated page (Alertmanager page receiver)
+#   severity=ticket → slow burn → simulated ticket (Alertmanager ticket receiver)
+
+groups:
+
+  # ---------------------------------------------------------------------------
+  # SLO 1: checkout availability (99.0%)
+  # ---------------------------------------------------------------------------
+  - name: sloth-slo-alerts-checkout-availability
+    rules:
+
+      # Fast burn — page
+      - alert: CheckoutAvailabilityFastBurn
+        expr: |
+          (
+            slo:sli_error:ratio_rate5m{slo="checkout-availability"}  > (14.4 * 0.010)
+          )
+          and
+          (
+            slo:sli_error:ratio_rate1h{slo="checkout-availability"}  > (14.4 * 0.010)
+          )
+        for: 2m
+        labels:
+          severity: "page"
+          slo: "checkout-availability"
+          service: "checkout"
+          category: "availability"
+          simulation: "true"
+        annotations:
+          summary: "[SIMULATED PAGE] Checkout availability fast burn"
+          description: >
+            Checkout PlaceOrder error rate is burning the error budget at
+            >14.4x over both the 5-minute and 1-hour windows.
+            Current 5m error ratio: {{ $value | humanizePercentage }}.
+            Error budget: 1.0%. At this rate the monthly budget will be
+            exhausted in under 2 hours.
+          runbook: "https://github.com/example/runbooks/checkout-availability"
+
+      # Slow burn — ticket
+      - alert: CheckoutAvailabilitySlowBurn
+        expr: |
+          (
+            slo:sli_error:ratio_rate30m{slo="checkout-availability"} > (3.0 * 0.010)
+          )
+          and
+          (
+            slo:sli_error:ratio_rate6h{slo="checkout-availability"}  > (3.0 * 0.010)
+          )
+        for: 15m
+        labels:
+          severity: "ticket"
+          slo: "checkout-availability"
+          service: "checkout"
+          category: "availability"
+          simulation: "true"
+        annotations:
+          summary: "[SIMULATED TICKET] Checkout availability slow burn"
+          description: >
+            Checkout PlaceOrder error rate is burning the error budget at
+            >3x over both the 30-minute and 6-hour windows.
+            Current 30m error ratio: {{ $value | humanizePercentage }}.
+            Error budget: 1.0%. At this rate the monthly budget will be
+            exhausted in under 10 days.
+          runbook: "https://github.com/example/runbooks/checkout-availability"
+
+  # ---------------------------------------------------------------------------
+  # SLO 2: frontend availability (99.5%)
+  # ---------------------------------------------------------------------------
+  - name: sloth-slo-alerts-frontend-availability
+    rules:
+
+      # Fast burn — page
+      - alert: FrontendAvailabilityFastBurn
+        expr: |
+          (
+            slo:sli_error:ratio_rate5m{slo="frontend-availability"}  > (14.4 * 0.005)
+          )
+          and
+          (
+            slo:sli_error:ratio_rate1h{slo="frontend-availability"}  > (14.4 * 0.005)
+          )
+        for: 2m
+        labels:
+          severity: "page"
+          slo: "frontend-availability"
+          service: "frontend"
+          category: "availability"
+          simulation: "true"
+        annotations:
+          summary: "[SIMULATED PAGE] Frontend availability fast burn"
+          description: >
+            Frontend server-side error rate is burning the error budget at
+            >14.4x over both the 5-minute and 1-hour windows.
+            Current 5m error ratio: {{ $value | humanizePercentage }}.
+            Error budget: 0.5%.
+          runbook: "https://github.com/example/runbooks/frontend-availability"
+
+      # Slow burn — ticket
+      - alert: FrontendAvailabilitySlowBurn
+        expr: |
+          (
+            slo:sli_error:ratio_rate30m{slo="frontend-availability"} > (3.0 * 0.005)
+          )
+          and
+          (
+            slo:sli_error:ratio_rate6h{slo="frontend-availability"}  > (3.0 * 0.005)
+          )
+        for: 15m
+        labels:
+          severity: "ticket"
+          slo: "frontend-availability"
+          service: "frontend"
+          category: "availability"
+          simulation: "true"
+        annotations:
+          summary: "[SIMULATED TICKET] Frontend availability slow burn"
+          description: >
+            Frontend server-side error rate is burning the error budget at
+            >3x over both the 30-minute and 6-hour windows.
+            Current 30m error ratio: {{ $value | humanizePercentage }}.
+            Error budget: 0.5%.
+          runbook: "https://github.com/example/runbooks/frontend-availability"
+
+  # ---------------------------------------------------------------------------
+  # SLO 3: checkout latency (95% under 400 ms)
+  # ---------------------------------------------------------------------------
+  - name: sloth-slo-alerts-checkout-latency
+    rules:
+
+      # Fast burn — page
+      - alert: CheckoutLatencyFastBurn
+        expr: |
+          (
+            slo:sli_error:ratio_rate5m{slo="checkout-latency"}  > (14.4 * 0.05)
+          )
+          and
+          (
+            slo:sli_error:ratio_rate1h{slo="checkout-latency"}  > (14.4 * 0.05)
+          )
+        for: 2m
+        labels:
+          severity: "page"
+          slo: "checkout-latency"
+          service: "checkout"
+          category: "latency"
+          simulation: "true"
+        annotations:
+          summary: "[SIMULATED PAGE] Checkout latency fast burn"
+          description: >
+            More than 72% of checkout PlaceOrder requests are exceeding 400 ms
+            over both the 5-minute and 1-hour windows (14.4x burn rate).
+            Current 5m slow-request ratio: {{ $value | humanizePercentage }}.
+            Error budget: 5.0%.
+          runbook: "https://github.com/example/runbooks/checkout-latency"
+
+      # Slow burn — ticket
+      - alert: CheckoutLatencySlowBurn
+        expr: |
+          (
+            slo:sli_error:ratio_rate30m{slo="checkout-latency"} > (3.0 * 0.05)
+          )
+          and
+          (
+            slo:sli_error:ratio_rate6h{slo="checkout-latency"}  > (3.0 * 0.05)
+          )
+        for: 15m
+        labels:
+          severity: "ticket"
+          slo: "checkout-latency"
+          service: "checkout"
+          category: "latency"
+          simulation: "true"
+        annotations:
+          summary: "[SIMULATED TICKET] Checkout latency slow burn"
+          description: >
+            More than 15% of checkout PlaceOrder requests are exceeding 400 ms
+            over both the 30-minute and 6-hour windows (3x burn rate).
+            Current 30m slow-request ratio: {{ $value | humanizePercentage }}.
+            Error budget: 5.0%.
+          runbook: "https://github.com/example/runbooks/checkout-latency"

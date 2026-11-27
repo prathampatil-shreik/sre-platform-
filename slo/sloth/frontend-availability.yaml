@@ -1,0 +1,55 @@
+# Sloth SLO specification — Frontend Availability
+# Assignment: SG/PA/DO-33
+# Generator: Sloth v0.11.0 (https://sloth.dev)
+# Regenerate: sloth generate -i slo/sloth/frontend-availability.yaml -o slo/rules/
+#
+# SLI: Ratio of non-error server-side spans for the frontend service
+#      over all server-side spans for the same service.
+#
+# We aggregate across all span_names for the frontend service with
+# span_kind=SPAN_KIND_SERVER. This captures the full user-facing request
+# surface (page renders, API routes) rather than a single endpoint.
+#
+# Numerator:  frontend server calls where status_code != STATUS_CODE_ERROR
+# Denominator: all frontend server calls
+#
+# Error budget: 1 - 0.995 = 0.5% of requests may fail over a 30-day window.
+# At 1 req/s that is ~12,960 allowed failures per month.
+
+version: "prometheus/v1"
+service: "frontend"
+labels:
+  team: "sre"
+  env: "local-kind"
+slos:
+  - name: "availability"
+    objective: 99.5
+    description: >
+      99.5% of frontend server-side requests must succeed (non-error) over a
+      30-day rolling window. This is a project target, not a measured baseline.
+    sli:
+      events:
+        error_query: >
+          sum(rate(traces_span_metrics_calls_total{
+            service_name="frontend",
+            span_kind="SPAN_KIND_SERVER",
+            status_code="STATUS_CODE_ERROR"
+          }[{{.window}}]))
+        total_query: >
+          sum(rate(traces_span_metrics_calls_total{
+            service_name="frontend",
+            span_kind="SPAN_KIND_SERVER"
+          }[{{.window}}]))
+    alerting:
+      name: "FrontendAvailabilityBurnRate"
+      labels:
+        category: "availability"
+      annotations:
+        summary: "Frontend availability SLO burn rate too high"
+        runbook: "https://github.com/example/runbooks/frontend-availability"
+      page_alert:
+        labels:
+          severity: "page"
+      ticket_alert:
+        labels:
+          severity: "ticket"

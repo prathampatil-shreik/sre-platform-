@@ -1,0 +1,71 @@
+# Alertmanager Helm values — SG/PA/DO-33
+# Chart: prometheus-community/alertmanager
+# Install command:
+#   helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
+#   helm repo update
+#   helm install alertmanager prometheus-community/alertmanager \
+#     --namespace otel-demo \
+#     --values slo/alertmanager/alertmanager-values.yaml \
+#     --version 1.13.0
+
+# Inline the alertmanager.yml config directly so we don't need a separate
+# ConfigMap step. Helm will create the ConfigMap from this.
+config:
+  global:
+    resolve_timeout: 5m
+
+  route:
+    receiver: "null-receiver"
+    group_by: ["slo", "service", "severity"]
+    group_wait: 30s
+    group_interval: 5m
+    repeat_interval: 1h
+    routes:
+      - matchers:
+          - severity="page"
+        receiver: "page-receiver"
+        group_wait: 30s
+        group_interval: 2m
+        repeat_interval: 30m
+        continue: false
+      - matchers:
+          - severity="ticket"
+        receiver: "ticket-receiver"
+        group_wait: 1m
+        group_interval: 5m
+        repeat_interval: 4h
+        continue: false
+
+  receivers:
+    - name: "null-receiver"
+    - name: "page-receiver"
+      webhook_configs:
+        - url: "http://webhook-echo.otel-demo.svc.cluster.local:8080/page"
+          send_resolved: true
+    - name: "ticket-receiver"
+      webhook_configs:
+        - url: "http://webhook-echo.otel-demo.svc.cluster.local:8080/ticket"
+          send_resolved: true
+
+  inhibit_rules:
+    - source_matchers:
+        - severity="page"
+      target_matchers:
+        - severity="ticket"
+      equal: ["slo", "service"]
+
+# Keep resource usage minimal for the kind cluster
+resources:
+  requests:
+    memory: "64Mi"
+    cpu: "10m"
+  limits:
+    memory: "128Mi"
+    cpu: "100m"
+
+persistence:
+  enabled: false
+
+service:
+  type: ClusterIP
+  port: 9093

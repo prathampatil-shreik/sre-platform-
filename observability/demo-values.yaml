@@ -1,0 +1,67 @@
+
+# Custom values for the OpenTelemetry Demo Helm chart.
+# Assignment: SG/PA/DO-33
+# Only overrides that differ from chart defaults are listed here.
+# Reference defaults: observability/demo-default-values.yaml (do not modify)
+
+# ---------------------------------------------------------------------------
+# Component resource and behaviour adjustments for local kind cluster
+# Docker Desktop allocation: ~7.42 GiB
+# ---------------------------------------------------------------------------
+components:
+  load-generator:
+    # Reduce memory ceiling from the default 1500Mi.
+    # 5 Locust users do not require 1.5 GiB.
+    resources:
+      limits:
+        memory: 500Mi
+    # envOverrides performs a per-key upsert into the component env list.
+    # It does NOT replace the full env list, so all default vars are preserved.
+    # Disabling browser traffic reduces CPU and memory load on the worker nodes,
+    # freeing headroom for OpenSearch.
+    envOverrides:
+      - name: LOCUST_BROWSER_TRAFFIC_ENABLED
+        value: "false"
+
+  # Keep firepit disabled (chart default is already false — explicit for clarity).
+  firepit:
+    enabled: false
+
+# ---------------------------------------------------------------------------
+# OpenSearch sub-chart overrides
+# ---------------------------------------------------------------------------
+# Root cause of OOMKill: OpenSearch 3.8.0 requires memory beyond the JVM heap
+# for Lucene native caches, plugin overhead and OS page cache.
+# With Xms400m/Xmx400m the JVM alone uses ~400 MiB; native overhead pushes
+# total RSS well above the previous 1100Mi limit.
+# Fix: raise the pod memory limit to 1500Mi while keeping the JVM heap at 400m.
+# The extra 400Mi goes entirely to off-heap / native memory.
+# sre-lab-worker has ~3.1 GiB of limit headroom, so this is safe.
+opensearch:
+  resources:
+    limits:
+      memory: 1500Mi
+
+# ---------------------------------------------------------------------------
+# OpenTelemetry Collector - Loki log export
+# Key must match the chart-generated name: otlp_http/loki (underscore, not camel).
+# sending_queue prevents transient Loki/OpenSearch startup failures from
+# cascading into the memory limiter and killing the collector via liveness probe.
+# ---------------------------------------------------------------------------
+opentelemetry-collector:
+  config:
+    exporters:
+      otlp_http/loki:
+        endpoint: http://loki.observability.svc.cluster.local:3100/otlp
+        sending_queue:
+          enabled: true
+          num_consumers: 4
+          queue_size: 100
+
+    service:
+      pipelines:
+        logs:
+          exporters:
+            - opensearch
+            - otlp_http/loki
+            - debug

@@ -1,0 +1,331 @@
+# SLO Recording Rules — SG/PA/DO-33
+# Following Sloth v0.11.0 naming conventions.
+# Loaded by Prometheus via: /etc/config/recording_rules.yml
+# (key 'recording_rules.yml' in the 'prometheus' ConfigMap, namespace otel-demo)
+#
+# Span selector rationale:
+#   checkout SLOs use service_name="frontend", span_name="POST /api/checkout"
+#   because the checkout service only emits SPAN_KIND_CLIENT spans to Prometheus.
+#   The frontend server span is the correct user-facing measurement point.
+#
+# Naming convention (Sloth standard):
+#   slo:sli_error:ratio_rate<window>  — error ratio over window
+#   slo:error_budget:ratio            — static error budget (1 - objective)
+#   slo:objective:ratio               — static objective
+
+groups:
+
+  # ---------------------------------------------------------------------------
+  # SLO 1: checkout availability (99.0%)
+  # SLI: error ratio of frontend POST /api/checkout server spans
+  # Error budget: 1.0%  |  Fast-burn threshold: 14.4 * 0.01 = 0.144
+  #                        Slow-burn threshold:  3.0 * 0.01 = 0.030
+  # ---------------------------------------------------------------------------
+  - name: sloth-slo-checkout-availability
+    interval: 30s
+    rules:
+
+      - record: slo:objective:ratio
+        expr: vector(0.99)
+        labels:
+          slo: "checkout-availability"
+          service: "checkout"
+
+      - record: slo:error_budget:ratio
+        expr: vector(0.01)
+        labels:
+          slo: "checkout-availability"
+          service: "checkout"
+
+      - record: slo:sli_error:ratio_rate5m
+        expr: |
+          sum(rate(traces_span_metrics_calls_total{
+            service_name="frontend",
+            span_kind="SPAN_KIND_SERVER",
+            span_name="POST /api/checkout",
+            status_code="STATUS_CODE_ERROR"
+          }[5m]))
+          /
+          sum(rate(traces_span_metrics_calls_total{
+            service_name="frontend",
+            span_kind="SPAN_KIND_SERVER",
+            span_name="POST /api/checkout"
+          }[5m]))
+        labels:
+          slo: "checkout-availability"
+          service: "checkout"
+
+      - record: slo:sli_error:ratio_rate30m
+        expr: |
+          sum(rate(traces_span_metrics_calls_total{
+            service_name="frontend",
+            span_kind="SPAN_KIND_SERVER",
+            span_name="POST /api/checkout",
+            status_code="STATUS_CODE_ERROR"
+          }[30m]))
+          /
+          sum(rate(traces_span_metrics_calls_total{
+            service_name="frontend",
+            span_kind="SPAN_KIND_SERVER",
+            span_name="POST /api/checkout"
+          }[30m]))
+        labels:
+          slo: "checkout-availability"
+          service: "checkout"
+
+      - record: slo:sli_error:ratio_rate1h
+        expr: |
+          sum(rate(traces_span_metrics_calls_total{
+            service_name="frontend",
+            span_kind="SPAN_KIND_SERVER",
+            span_name="POST /api/checkout",
+            status_code="STATUS_CODE_ERROR"
+          }[1h]))
+          /
+          sum(rate(traces_span_metrics_calls_total{
+            service_name="frontend",
+            span_kind="SPAN_KIND_SERVER",
+            span_name="POST /api/checkout"
+          }[1h]))
+        labels:
+          slo: "checkout-availability"
+          service: "checkout"
+
+      - record: slo:sli_error:ratio_rate6h
+        expr: |
+          sum(rate(traces_span_metrics_calls_total{
+            service_name="frontend",
+            span_kind="SPAN_KIND_SERVER",
+            span_name="POST /api/checkout",
+            status_code="STATUS_CODE_ERROR"
+          }[6h]))
+          /
+          sum(rate(traces_span_metrics_calls_total{
+            service_name="frontend",
+            span_kind="SPAN_KIND_SERVER",
+            span_name="POST /api/checkout"
+          }[6h]))
+        labels:
+          slo: "checkout-availability"
+          service: "checkout"
+
+  # ---------------------------------------------------------------------------
+  # SLO 2: frontend availability (99.5%)
+  # SLI: error ratio of all frontend server spans
+  # Error budget: 0.5%  |  Fast-burn threshold: 14.4 * 0.005 = 0.072
+  #                        Slow-burn threshold:  3.0 * 0.005 = 0.015
+  # ---------------------------------------------------------------------------
+  - name: sloth-slo-frontend-availability
+    interval: 30s
+    rules:
+
+      - record: slo:objective:ratio
+        expr: vector(0.995)
+        labels:
+          slo: "frontend-availability"
+          service: "frontend"
+
+      - record: slo:error_budget:ratio
+        expr: vector(0.005)
+        labels:
+          slo: "frontend-availability"
+          service: "frontend"
+
+      - record: slo:sli_error:ratio_rate5m
+        expr: |
+          sum(rate(traces_span_metrics_calls_total{
+            service_name="frontend",
+            span_kind="SPAN_KIND_SERVER",
+            status_code="STATUS_CODE_ERROR"
+          }[5m]))
+          /
+          sum(rate(traces_span_metrics_calls_total{
+            service_name="frontend",
+            span_kind="SPAN_KIND_SERVER"
+          }[5m]))
+        labels:
+          slo: "frontend-availability"
+          service: "frontend"
+
+      - record: slo:sli_error:ratio_rate30m
+        expr: |
+          sum(rate(traces_span_metrics_calls_total{
+            service_name="frontend",
+            span_kind="SPAN_KIND_SERVER",
+            status_code="STATUS_CODE_ERROR"
+          }[30m]))
+          /
+          sum(rate(traces_span_metrics_calls_total{
+            service_name="frontend",
+            span_kind="SPAN_KIND_SERVER"
+          }[30m]))
+        labels:
+          slo: "frontend-availability"
+          service: "frontend"
+
+      - record: slo:sli_error:ratio_rate1h
+        expr: |
+          sum(rate(traces_span_metrics_calls_total{
+            service_name="frontend",
+            span_kind="SPAN_KIND_SERVER",
+            status_code="STATUS_CODE_ERROR"
+          }[1h]))
+          /
+          sum(rate(traces_span_metrics_calls_total{
+            service_name="frontend",
+            span_kind="SPAN_KIND_SERVER"
+          }[1h]))
+        labels:
+          slo: "frontend-availability"
+          service: "frontend"
+
+      - record: slo:sli_error:ratio_rate6h
+        expr: |
+          sum(rate(traces_span_metrics_calls_total{
+            service_name="frontend",
+            span_kind="SPAN_KIND_SERVER",
+            status_code="STATUS_CODE_ERROR"
+          }[6h]))
+          /
+          sum(rate(traces_span_metrics_calls_total{
+            service_name="frontend",
+            span_kind="SPAN_KIND_SERVER"
+          }[6h]))
+        labels:
+          slo: "frontend-availability"
+          service: "frontend"
+
+  # ---------------------------------------------------------------------------
+  # SLO 3: checkout latency (95% under 400 ms)
+  # SLI: ratio of frontend POST /api/checkout requests exceeding 400 ms
+  # Error budget: 5.0%  |  Fast-burn threshold: 14.4 * 0.05 = 0.720
+  #                        Slow-burn threshold:  3.0 * 0.05 = 0.150
+  # ---------------------------------------------------------------------------
+  - name: sloth-slo-checkout-latency
+    interval: 30s
+    rules:
+
+      - record: slo:objective:ratio
+        expr: vector(0.95)
+        labels:
+          slo: "checkout-latency"
+          service: "checkout"
+
+      - record: slo:error_budget:ratio
+        expr: vector(0.05)
+        labels:
+          slo: "checkout-latency"
+          service: "checkout"
+
+      # Error = requests that did NOT complete within 400 ms
+      - record: slo:sli_error:ratio_rate5m
+        expr: |
+          (
+            sum(rate(traces_span_metrics_duration_milliseconds_bucket{
+              service_name="frontend",
+              span_kind="SPAN_KIND_SERVER",
+              span_name="POST /api/checkout",
+              le="+Inf"
+            }[5m]))
+            -
+            sum(rate(traces_span_metrics_duration_milliseconds_bucket{
+              service_name="frontend",
+              span_kind="SPAN_KIND_SERVER",
+              span_name="POST /api/checkout",
+              le="400"
+            }[5m]))
+          )
+          /
+          sum(rate(traces_span_metrics_duration_milliseconds_bucket{
+            service_name="frontend",
+            span_kind="SPAN_KIND_SERVER",
+            span_name="POST /api/checkout",
+            le="+Inf"
+          }[5m]))
+        labels:
+          slo: "checkout-latency"
+          service: "checkout"
+
+      - record: slo:sli_error:ratio_rate30m
+        expr: |
+          (
+            sum(rate(traces_span_metrics_duration_milliseconds_bucket{
+              service_name="frontend",
+              span_kind="SPAN_KIND_SERVER",
+              span_name="POST /api/checkout",
+              le="+Inf"
+            }[30m]))
+            -
+            sum(rate(traces_span_metrics_duration_milliseconds_bucket{
+              service_name="frontend",
+              span_kind="SPAN_KIND_SERVER",
+              span_name="POST /api/checkout",
+              le="400"
+            }[30m]))
+          )
+          /
+          sum(rate(traces_span_metrics_duration_milliseconds_bucket{
+            service_name="frontend",
+            span_kind="SPAN_KIND_SERVER",
+            span_name="POST /api/checkout",
+            le="+Inf"
+          }[30m]))
+        labels:
+          slo: "checkout-latency"
+          service: "checkout"
+
+      - record: slo:sli_error:ratio_rate1h
+        expr: |
+          (
+            sum(rate(traces_span_metrics_duration_milliseconds_bucket{
+              service_name="frontend",
+              span_kind="SPAN_KIND_SERVER",
+              span_name="POST /api/checkout",
+              le="+Inf"
+            }[1h]))
+            -
+            sum(rate(traces_span_metrics_duration_milliseconds_bucket{
+              service_name="frontend",
+              span_kind="SPAN_KIND_SERVER",
+              span_name="POST /api/checkout",
+              le="400"
+            }[1h]))
+          )
+          /
+          sum(rate(traces_span_metrics_duration_milliseconds_bucket{
+            service_name="frontend",
+            span_kind="SPAN_KIND_SERVER",
+            span_name="POST /api/checkout",
+            le="+Inf"
+          }[1h]))
+        labels:
+          slo: "checkout-latency"
+          service: "checkout"
+
+      - record: slo:sli_error:ratio_rate6h
+        expr: |
+          (
+            sum(rate(traces_span_metrics_duration_milliseconds_bucket{
+              service_name="frontend",
+              span_kind="SPAN_KIND_SERVER",
+              span_name="POST /api/checkout",
+              le="+Inf"
+            }[6h]))
+            -
+            sum(rate(traces_span_metrics_duration_milliseconds_bucket{
+              service_name="frontend",
+              span_kind="SPAN_KIND_SERVER",
+              span_name="POST /api/checkout",
+              le="400"
+            }[6h]))
+          )
+          /
+          sum(rate(traces_span_metrics_duration_milliseconds_bucket{
+            service_name="frontend",
+            span_kind="SPAN_KIND_SERVER",
+            span_name="POST /api/checkout",
+            le="+Inf"
+          }[6h]))
+        labels:
+          slo: "checkout-latency"
+          service: "checkout"

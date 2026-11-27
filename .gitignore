@@ -1,0 +1,12 @@
+# Generated patch files (contain full ConfigMap content, not needed in repo)
+slo/backups/prometheus-rules-patch.json
+slo/backups/prometheus-alertmanager-patch.json
+slo/testing/test-alert-patch.json
+slo/testing/slowburn-for-patch.json
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Screenshots are binary, track them explicitly if needed
+# screenshots/

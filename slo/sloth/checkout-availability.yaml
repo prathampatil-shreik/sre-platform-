@@ -1,0 +1,62 @@
+# Sloth SLO specification — Checkout Availability
+# Assignment: SG/PA/DO-33
+# Generator: Sloth v0.11.0 conventions (rules hand-authored, see slo/rules/)
+# Regenerate: update slo/rules/recording_rules.yml and alerting_rules.yml manually
+#
+# SLI: Ratio of non-error server-side spans for the frontend POST /api/checkout
+#      endpoint over all server-side spans for the same endpoint.
+#
+# Span selection rationale:
+#   The checkout service emits only client-side (SPAN_KIND_CLIENT) spans to
+#   Prometheus in this deployment. The user-facing checkout operation is
+#   measured at the frontend service boundary using span_name="POST /api/checkout"
+#   with span_kind=SPAN_KIND_SERVER, which represents the complete checkout
+#   request as seen by the user.
+#
+# Numerator:  calls where status_code != STATUS_CODE_ERROR
+# Denominator: all calls (any status_code)
+#
+# Error budget: 1 - 0.990 = 1.0% of requests may fail over a 30-day window.
+#
+# Metric: traces_span_metrics_calls_total (OTel Collector spanmetrics connector)
+
+version: "prometheus/v1"
+service: "checkout"
+labels:
+  team: "sre"
+  env: "local-kind"
+slos:
+  - name: "availability"
+    objective: 99.0
+    description: >
+      99.0% of checkout requests (measured at frontend POST /api/checkout) must
+      succeed (non-error) over a 30-day rolling window.
+      This is a project target, not a measured baseline.
+    sli:
+      events:
+        error_query: >
+          sum(rate(traces_span_metrics_calls_total{
+            service_name="frontend",
+            span_kind="SPAN_KIND_SERVER",
+            span_name="POST /api/checkout",
+            status_code="STATUS_CODE_ERROR"
+          }[{{.window}}]))
+        total_query: >
+          sum(rate(traces_span_metrics_calls_total{
+            service_name="frontend",
+            span_kind="SPAN_KIND_SERVER",
+            span_name="POST /api/checkout"
+          }[{{.window}}]))
+    alerting:
+      name: "CheckoutAvailabilityBurnRate"
+      labels:
+        category: "availability"
+      annotations:
+        summary: "Checkout availability SLO burn rate too high"
+        runbook: "https://github.com/example/runbooks/checkout-availability"
+      page_alert:
+        labels:
+          severity: "page"
+      ticket_alert:
+        labels:
+          severity: "ticket"

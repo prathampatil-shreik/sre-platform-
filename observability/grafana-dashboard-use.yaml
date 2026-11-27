@@ -1,0 +1,178 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-dashboard-use
+  namespace: otel-demo
+  labels:
+    grafana_dashboard: "1"
+data:
+  use-dashboard.json: |
+    {
+      "title": "USE — Utilization, Saturation, Errors",
+      "uid": "sre-use",
+      "tags": ["sre", "use"],
+      "timezone": "browser",
+      "refresh": "30s",
+      "time": { "from": "now-30m", "to": "now" },
+      "templating": {
+        "list": [
+          {
+            "name": "node",
+            "type": "query",
+            "datasource": { "type": "prometheus", "uid": "prometheus" },
+            "query": "label_values(system_cpu_utilization, k8s_node_name)",
+            "refresh": 2,
+            "includeAll": true,
+            "allValue": ".*",
+            "label": "Node"
+          }
+        ]
+      },
+      "panels": [
+        {
+          "id": 1,
+          "title": "CPU Utilization per Node (%)",
+          "type": "timeseries",
+          "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [
+            {
+              "expr": "100 * avg(system_cpu_utilization{k8s_node_name=~\"$node\", state!=\"idle\"}) by (k8s_node_name)",
+              "legendFormat": "{{k8s_node_name}}"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percent",
+              "min": 0, "max": 100,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  { "color": "green", "value": null },
+                  { "color": "yellow", "value": 70 },
+                  { "color": "red", "value": 90 }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "id": 2,
+          "title": "Memory Utilization per Node (%)",
+          "type": "timeseries",
+          "gridPos": { "x": 12, "y": 0, "w": 12, "h": 8 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [
+            {
+              "expr": "100 * (1 - (system_memory_usage_bytes{k8s_node_name=~\"$node\", state=\"free\"} / sum(system_memory_usage_bytes{k8s_node_name=~\"$node\"}) by (k8s_node_name)))",
+              "legendFormat": "{{k8s_node_name}}"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percent",
+              "min": 0, "max": 100,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  { "color": "green", "value": null },
+                  { "color": "yellow", "value": 75 },
+                  { "color": "red", "value": 90 }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "id": 3,
+          "title": "CPU Load Average (Saturation)",
+          "type": "timeseries",
+          "gridPos": { "x": 0, "y": 8, "w": 12, "h": 8 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [
+            {
+              "expr": "system_cpu_load_average_1m{k8s_node_name=~\"$node\"}",
+              "legendFormat": "1m {{k8s_node_name}}"
+            },
+            {
+              "expr": "system_cpu_load_average_5m{k8s_node_name=~\"$node\"}",
+              "legendFormat": "5m {{k8s_node_name}}"
+            }
+          ],
+          "fieldConfig": { "defaults": { "unit": "short" } }
+        },
+        {
+          "id": 4,
+          "title": "Network I/O (bytes/s)",
+          "type": "timeseries",
+          "gridPos": { "x": 12, "y": 8, "w": 12, "h": 8 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [
+            {
+              "expr": "rate(system_network_io_bytes{k8s_node_name=~\"$node\", direction=\"receive\"}[2m])",
+              "legendFormat": "rx {{k8s_node_name}} {{device}}"
+            },
+            {
+              "expr": "rate(system_network_io_bytes{k8s_node_name=~\"$node\", direction=\"transmit\"}[2m])",
+              "legendFormat": "tx {{k8s_node_name}} {{device}}"
+            }
+          ],
+          "fieldConfig": { "defaults": { "unit": "Bps" } }
+        },
+        {
+          "id": 5,
+          "title": "Disk I/O (bytes/s)",
+          "type": "timeseries",
+          "gridPos": { "x": 0, "y": 16, "w": 12, "h": 8 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [
+            {
+              "expr": "rate(system_disk_io_bytes{k8s_node_name=~\"$node\", direction=\"read\"}[2m])",
+              "legendFormat": "read {{k8s_node_name}} {{device}}"
+            },
+            {
+              "expr": "rate(system_disk_io_bytes{k8s_node_name=~\"$node\", direction=\"write\"}[2m])",
+              "legendFormat": "write {{k8s_node_name}} {{device}}"
+            }
+          ],
+          "fieldConfig": { "defaults": { "unit": "Bps" } }
+        },
+        {
+          "id": 6,
+          "title": "Collector Export Errors (Saturation / Errors)",
+          "type": "timeseries",
+          "gridPos": { "x": 12, "y": 16, "w": 12, "h": 8 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [
+            {
+              "expr": "rate(otelcol_exporter_send_failed_log_records{service_name=\"otelcol-contrib\"}[2m])",
+              "legendFormat": "failed logs {{exporter}}"
+            },
+            {
+              "expr": "rate(otelcol_exporter_send_failed_spans{service_name=\"otelcol-contrib\"}[2m])",
+              "legendFormat": "failed spans {{exporter}}"
+            }
+          ],
+          "fieldConfig": { "defaults": { "unit": "short" } }
+        },
+        {
+          "id": 7,
+          "title": "Collector Queue Size (Saturation)",
+          "type": "timeseries",
+          "gridPos": { "x": 0, "y": 24, "w": 24, "h": 8 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [
+            {
+              "expr": "otelcol_exporter_queue_size{service_name=\"otelcol-contrib\"}",
+              "legendFormat": "queue {{exporter}}"
+            },
+            {
+              "expr": "otelcol_exporter_queue_capacity{service_name=\"otelcol-contrib\"}",
+              "legendFormat": "capacity {{exporter}}"
+            }
+          ],
+          "fieldConfig": { "defaults": { "unit": "short" } }
+        }
+      ],
+      "schemaVersion": 38
+    }

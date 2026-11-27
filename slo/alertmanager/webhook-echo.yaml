@@ -1,0 +1,70 @@
+# Webhook echo receiver — SG/PA/DO-33
+#
+# A lightweight HTTP server that accepts POST requests from Alertmanager and
+# logs the full JSON payload to stdout. Used to verify that page and ticket
+# notifications are routed correctly without requiring real credentials.
+#
+# Two URL paths are served:
+#   /page   — receives severity=page alerts
+#   /ticket — receives severity=ticket alerts
+#
+# Image: mendhak/http-https-echo — a minimal echo server that logs every
+# request body to stdout and returns HTTP 200. No credentials required.
+# https://github.com/mendhak/docker-http-https-echo
+#
+# Resource limits are kept very low (64 Mi / 50m) to avoid impacting the
+# kind cluster's limited RAM.
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: webhook-echo
+  namespace: otel-demo
+  labels:
+    app: webhook-echo
+    app.kubernetes.io/part-of: sre-slo-stage3
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: webhook-echo
+  template:
+    metadata:
+      labels:
+        app: webhook-echo
+    spec:
+      containers:
+        - name: webhook-echo
+          image: mendhak/http-https-echo:35
+          ports:
+            - containerPort: 8080
+              name: http
+          env:
+            - name: HTTP_PORT
+              value: "8080"
+            - name: HTTPS_PORT
+              value: "8443"
+          resources:
+            requests:
+              memory: "32Mi"
+              cpu: "10m"
+            limits:
+              memory: "64Mi"
+              cpu: "50m"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: webhook-echo
+  namespace: otel-demo
+  labels:
+    app: webhook-echo
+    app.kubernetes.io/part-of: sre-slo-stage3
+spec:
+  selector:
+    app: webhook-echo
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+  type: ClusterIP
